@@ -80,6 +80,10 @@ class IyzipayResource:
             range(size))
 
     @staticmethod
+    def query_string(request, names):
+        return urlencode([(name, request.get(name)) for name in names if request.get(name) is not None])
+
+    @staticmethod
     def resource_pki(request):
         return 'locale=' + request.get('locale') + (
             ',conversationId=' + request.get('conversationId') + ',' if request.get('conversationId') else ',')
@@ -310,12 +314,10 @@ class BasicBkmInitialize(IyzipayResource):
 
 class RetrievePaymentDetails(IyzipayResource):
     def retrieve(self, request, options):
-        payment_id = str(request.get('paymentId'))
-        payment_conversation_id = str(request.get('paymentConversationId'))
-        param_name = 'paymentId' if payment_id else 'paymentConversationId'
-        param_value = payment_id if payment_id else payment_conversation_id
-        param = param_name + '=' + param_value
-        return self.connect('GET', '/v2/reporting/payment/details?' + param, options)
+        # one of the two is enough, paymentId is used when both are given
+        param_name = 'paymentId' if request.get('paymentId') else 'paymentConversationId'
+        params = self.query_string(request, [param_name])
+        return self.connect('GET', '/v2/reporting/payment/details?' + params, options)
 
 
 class RetrieveTransactions(IyzipayResource):
@@ -328,11 +330,8 @@ class RetrieveTransactions(IyzipayResource):
 
 class ReportingScrollTransaction(IyzipayResource):
     def retrieve(self, request, options):
-        transaction_date = request.get('transactionDate')
-        document_scrolling_vo_sort_order = request.get('documentScrollVoSortingOrder')
-        last_id = request.get('lastId')
-        conversation_id = request.get('conversationId')
-        params = 'transactionDate=' + transaction_date + '&documentScrollVoSortingOrder=' + document_scrolling_vo_sort_order + '&lastId=' + last_id + '&conversationId=' + conversation_id
+        # lastId is not known yet when the first page is requested
+        params = self.query_string(request, ['transactionDate', 'documentScrollVoSortingOrder', 'lastId', 'conversationId'])
         return self.connect('GET', '/v2/reporting/payment/scroll-transactions?' + params, options)
 
 
